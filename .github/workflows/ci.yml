@@ -1,0 +1,80 @@
+name: Atlas CI y seguridad
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 18
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm audit --omit=dev
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Atlas-Frontend-main
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 18
+          cache: npm
+          cache-dependency-path: Atlas-Frontend-main/package-lock.json
+      - run: npm ci
+      - run: npm audit --omit=dev
+      - run: npm run lint
+      - run: npm run build
+
+  security-scan:
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 18
+          cache: npm
+      - run: npm ci
+      - run: mkdir -p reports
+      - name: Configure ephemeral test credentials
+        run: |
+          echo "POSTGRES_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "ATLAS_TEST_USERNAME=atlas-ci-admin" >> "$GITHUB_ENV"
+          echo "ATLAS_TEST_PASSWORD=Atlas-$(openssl rand -hex 32)A1!" >> "$GITHUB_ENV"
+      - run: docker compose up -d --build
+      - run: |
+          timeout 120 bash -c 'until curl -fsS http://localhost:4000/; do sleep 2; done'
+      - name: Create temporary administrator account
+        run: |
+          curl --fail-with-body --silent --show-error \
+            -X POST http://localhost:4000/empresas \
+            -H "Content-Type: application/json" \
+            --data "{\"usuario\":{\"nombre_usuario\":\"$ATLAS_TEST_USERNAME\",\"contrasena_hash\":\"$ATLAS_TEST_PASSWORD\",\"correo\":\"atlas-ci-admin@example.com\"},\"empresa\":{\"nombre\":\"Atlas CI\",\"correo\":\"atlas-ci-company@example.com\"}}"
+      - name: Run API end-to-end checks
+        env:
+          ATLAS_API_URL: http://localhost:4000
+        run: node test/manual-e2e.js
+      - name: Run authorization and tenant-isolation checks
+        env:
+          ATLAS_API_URL: http://localhost:4000
+        run: ATLAS_TEST_DATABASE_URL="postgres://postgres:${POSTGRES_PASSWORD}@localhost:5432/atlas" node test/authorization-e2e.js
+      - run: |
+          docker run --rm --network host \
+            -v "$PWD/reports:/zap/wrk" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://localhost:4000 -r zap-baseline.html -J zap-baseline.json -m 5
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zap-report
+          path: reports/

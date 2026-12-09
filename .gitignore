@@ -1,0 +1,42 @@
+# Dependencies and local Python environments
+**/node_modules/
+**/.venv/
+**/venv/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# Environment files and secrets
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local data, generated reports, and test outputs
+uploads/
+**/uploads/
+reports/
+**/reports/
+*.log
+*.jtl
+*.rar
+*.tar
+sql/dump-atlas.sql
+selenium/*.side
+docs/Presentacion-EP6.html
+
+# Build output and coverage
+**/dist/
+**/build/
+**/.cache/
+coverage/
+.nyc_output/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
