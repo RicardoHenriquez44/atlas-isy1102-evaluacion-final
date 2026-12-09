@@ -47,10 +47,16 @@ jobs:
       - run: mkdir -p reports
       - name: Configure ephemeral test credentials
         run: |
-          echo "POSTGRES_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
-          echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          postgres_password="$(openssl rand -hex 32)"
+          jwt_secret="$(openssl rand -hex 32)"
+          test_password="Atlas-$(openssl rand -hex 32)A1!"
+          echo "::add-mask::$postgres_password"
+          echo "::add-mask::$jwt_secret"
+          echo "::add-mask::$test_password"
+          echo "POSTGRES_PASSWORD=$postgres_password" >> "$GITHUB_ENV"
+          echo "JWT_SECRET=$jwt_secret" >> "$GITHUB_ENV"
           echo "ATLAS_TEST_USERNAME=atlas-ci-admin" >> "$GITHUB_ENV"
-          echo "ATLAS_TEST_PASSWORD=Atlas-$(openssl rand -hex 32)A1!" >> "$GITHUB_ENV"
+          echo "ATLAS_TEST_PASSWORD=$test_password" >> "$GITHUB_ENV"
       - run: docker compose up -d --build
       - run: |
           timeout 120 bash -c 'until curl -fsS http://localhost:4000/; do sleep 2; done'
