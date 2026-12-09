@@ -74,6 +74,7 @@ jobs:
         env:
           ATLAS_API_URL: http://localhost:4000
         run: ATLAS_TEST_DATABASE_URL="postgres://postgres:${POSTGRES_PASSWORD}@localhost:5432/atlas" node test/authorization-e2e.js
+      - run: chmod 777 reports
       - run: |
           docker run --rm --network host \
             -v "$PWD/reports:/zap/wrk" \
